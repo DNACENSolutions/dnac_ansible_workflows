@@ -1,0 +1,5 @@
+{
+  "summary": "Capture and remove old SDA fabric edges, then restore replacements at the same management IPs using manifest-backed Discovery or LAN Automation.",
+  "status": "draft",
+  "managed_by": "cisco"
+}

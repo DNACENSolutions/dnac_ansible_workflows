@@ -1,0 +1,42 @@
+switch_refresh_sda_fabric_edge_same_ip_snapshot_dir: >-
+  /Users/petejasw/edge-refresh-manifests/sameip
+
+switch_refresh_sda_fabric_edge_same_ip_config_verify: true
+switch_refresh_sda_fabric_edge_same_ip_swim_enabled: false
+switch_refresh_sda_fabric_edge_same_ip_swim_config_verify: false
+switch_refresh_sda_fabric_edge_same_ip_timeout: 1200
+switch_refresh_sda_fabric_edge_same_ip_poll_interval: 10
+
+switch_refresh_sda_fabric_edge_same_ip_batches:
+  - name: discovery-two-edge-refresh
+    fabric_site_name_hierarchy: Global/USA/San Jose/BLDG23
+    onboarding_method: discovery
+    allow_empty_host_port_config: false
+
+    new_devices:
+      discovery:
+        protocol_order: ssh
+        retry: 2
+        use_global_credentials: true
+
+    device_mapping:
+      - management_ip: "204.1.2.5"
+        replacement_serial_number: "FVH2947LA9K"
+        interface_migration:
+          only_mapped: true
+          port_assignments:
+            - source: GigabitEthernet1/0/5
+              destination: GigabitEthernet1/0/5
+            - source: GigabitEthernet1/0/13
+              destination: GigabitEthernet1/0/13
+            - source: GigabitEthernet1/0/24
+              destination: GigabitEthernet1/0/24
+          port_channels:
+            - source: GigabitEthernet1/0/14
+              destination: GigabitEthernet1/0/14
+            - source: GigabitEthernet1/0/15
+              destination: GigabitEthernet1/0/15
+            - source: GigabitEthernet1/0/16
+              destination: GigabitEthernet1/0/16
+            - source: GigabitEthernet1/0/17
+              destination: GigabitEthernet1/0/17
