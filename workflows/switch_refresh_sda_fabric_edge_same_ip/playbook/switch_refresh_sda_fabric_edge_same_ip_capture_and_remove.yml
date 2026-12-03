@@ -1,0 +1,22 @@
+---
+- name: Same-IP SDA edge refresh - capture_and_remove
+  hosts: catalyst_center_hosts
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Load workflow inputs
+      ansible.builtin.include_vars:
+        file: "{{ VARS_FILE_PATH | default('../vars/discovery_two_devices.yml') }}"
+      no_log: true
+
+    - name: Require explicit phase approval
+      ansible.builtin.assert:
+        that:
+          - same_ip_phase_approved | default(false) | bool
+        fail_msg: Review README and supply same_ip_phase_approved=true for this phase.
+
+    - name: Run same-IP refresh phase
+      ansible.builtin.include_role:
+        name: cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip
+      vars:
+        switch_refresh_sda_fabric_edge_same_ip_phase: capture_and_remove
