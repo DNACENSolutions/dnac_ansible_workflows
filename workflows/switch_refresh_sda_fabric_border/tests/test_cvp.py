@@ -19,7 +19,16 @@ class BorderCvpTests(unittest.TestCase):
         schema = yamale.make_schema(str(WORKFLOW / 'schema/switch_refresh_sda_fabric_border_schema.yml'))
         sample = yaml.safe_load((WORKFLOW / 'vars/switch_refresh_sda_fabric_border_input.yml').read_text())
         yamale.validate(schema, [(sample, 'sample')])
+        for phase in ('prepare', 'cutover'):
+            valid = copy.deepcopy(sample)
+            valid['switch_refresh_sda_fabric_border_phase'] = phase
+            valid['switch_refresh_sda_fabric_border_inventory_readiness_poll_interval'] = 15
+            with self.subTest(phase=phase):
+                yamale.validate(schema, [(valid, 'valid')])
         for key, value in [('switch_refresh_sda_fabric_border_cutover_approved', 'true'),
+                           ('switch_refresh_sda_fabric_border_phase', 'invalid'),
+                           ('switch_refresh_sda_fabric_border_inventory_readiness_poll_interval', 0),
+                           ('switch_refresh_sda_fabric_border_inventory_readiness_poll_interval', '15'),
                            ('switch_refresh_sda_fabric_border_batches', []),
                            ('switch_refresh_sda_fabric_border_inventory_readiness_timeout', 0)]:
             invalid = copy.deepcopy(sample)
