@@ -1,0 +1,44 @@
+---
+same_ip_phase_approved: bool(required=False)
+switch_refresh_sda_fabric_edge_same_ip_phase: enum('capture_and_remove', 'restore', required=False)
+switch_refresh_sda_fabric_edge_same_ip_snapshot_dir: str(min=1)
+switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir: str(required=False)
+switch_refresh_sda_fabric_edge_same_ip_serial_corrections: list(include('correction'), required=False)
+switch_refresh_sda_fabric_edge_same_ip_config_verify: bool(required=False)
+switch_refresh_sda_fabric_edge_same_ip_swim_enabled: bool(required=False)
+switch_refresh_sda_fabric_edge_same_ip_swim_config_verify: bool(required=False)
+switch_refresh_sda_fabric_edge_same_ip_timeout: int(min=1, required=False)
+switch_refresh_sda_fabric_edge_same_ip_poll_interval: int(min=1, required=False)
+switch_refresh_sda_fabric_edge_same_ip_lan_automation_timeout: int(min=1, required=False)
+switch_refresh_sda_fabric_edge_same_ip_lan_automation_poll_interval: int(min=1, required=False)
+switch_refresh_sda_fabric_edge_same_ip_batches: list(include('batch'), min=1)
+---
+correction:
+  batch: str(min=1)
+  management_ip: str(min=1)
+  expected_saved_serial: str(min=1)
+batch:
+  name: str(min=1)
+  fabric_site_name_hierarchy: str(min=1)
+  onboarding_method: enum('discovery', 'lan_automation', required=False)
+  allow_empty_host_port_config: bool(required=False)
+  new_devices: include('new_devices', required=False)
+  device_mapping: list(include('mapping'), min=1)
+new_devices:
+  device_ips: list(str(min=1), min=1, required=False)
+  discovery: map(required=False)
+  isis_domain_pwd: str(min=1, required=False)
+  golden_image: map(required=False)
+  lan_automation_config: list(map(), min=1, required=False)
+mapping:
+  management_ip: str(min=1)
+  replacement_serial_number: str(min=1, required=False)
+  discovery: map(required=False)
+  interface_migration: include('migration', required=False)
+migration:
+  only_mapped: bool(required=False)
+  port_assignments: list(include('pair'), required=False)
+  port_channels: list(include('pair'), required=False)
+pair:
+  source: str(min=1)
+  destination: str(min=1)

@@ -11,7 +11,7 @@ import unittest
 import yamale
 import yaml
 
-WORKFLOW = Path(__file__).resolve().parents[1]
+WORKFLOW = Path(__file__).resolve().parents[3] / 'workflows/switch_refresh_sda_fabric_border'
 
 
 class BorderCvpTests(unittest.TestCase):
