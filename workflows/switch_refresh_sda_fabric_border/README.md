@@ -247,7 +247,7 @@ Run offline wrapper tests:
 
 ```bash
 python -m unittest discover \
-  -s workflows/switch_refresh_sda_fabric_border/tests \
+  -s tests/workflows/switch_refresh_sda_fabric_border \
   -p 'test_*.py'
 ```
 

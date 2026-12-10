@@ -10,6 +10,11 @@ This workflow wraps
 `cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip` and provides two
 separate phase playbooks:
 
+Both wrappers accept Inventory connection variables named `catalyst_center_*`
+or `catalystcenter_*`, preferring the former when both are defined. They resolve
+credentials before invoking the role without logging their values. Environment
+lookups in Inventory still require the corresponding job environment variables.
+
 | Phase | Purpose |
 | --- | --- |
 | **Capture and Remove** | Capture and validate old-device configuration, save durable recovery manifests, and remove old controller configuration and identities. |
@@ -24,9 +29,9 @@ and restores supported intent after the replacements are ready.
 > replacement connections and management access. Retain console or out-of-band
 > access throughout the change.
 
-**Package status:** Draft. The wrappers have passed syntax checks, but this
-package has no dedicated schema or automated test suite and is not independently
-live validated or Cisco-certified. Sample vars require environment review.
+**Package status:** Draft. Input schema and offline tests are provided; this
+package is not independently live validated or Cisco-certified. Sample vars
+require environment review.
 
 ## Workflow Capabilities
 
@@ -235,7 +240,9 @@ After Capture and Remove succeeds:
 4. Ensure controller-to-device and device-to-controller return routing.
 5. Configure SSH/local authentication and SNMPv3 access matching the sample's
    credentials.
-6. Match the captured hostname/domain and verify the Inventory FQDN once collected.
+6. Verify Inventory reports the expected FQDN or its matching short hostname.
+   This requires the updated collection; a different or repeated domain suffix
+   remains invalid. Updating the CVP checkout does not install the collection.
 
 For the documented lab topology, replacements can stay on IM Gi2/0/7 and
 Gi2/0/8. Discovery does not require reusing historical LAN Automation ports.
@@ -425,9 +432,19 @@ ansible-playbook -i "$INVENTORY_PATH" "$CVP_DIR/playbook/switch_refresh_sda_fabr
 ansible-playbook -i "$INVENTORY_PATH" "$CVP_DIR/playbook/switch_refresh_sda_fabric_edge_same_ip_restore.yml" --syntax-check
 ```
 
-This package does not yet provide a dedicated Yamale schema or offline wrapper
-tests. Role validation occurs at runtime. Syntax checks do not execute the
-dynamically included role and do not demonstrate live readiness.
+Validate basic input structure using the dedicated schema:
+
+```bash
+yamale -s "$CVP_DIR/schema/switch_refresh_sda_fabric_edge_same_ip_schema.yml" "$INPUT_PATH"
+python -m unittest discover -s tests/workflows/switch_refresh_sda_fabric_edge_same_ip -p 'test_*.py'
+```
+
+The schema checks basic structure and types, not controller readiness. Detailed
+Discovery, LAN Automation and golden-image settings, legacy input constraints,
+IP/serial identities, uniqueness and recovery eligibility remain validated by
+the installed role. Tests cover examples, invalid controls, recovery input,
+interface structure and wrapper approval/phase wiring without a controller.
+Syntax checks do not execute the dynamically included role or prove readiness.
 The role rejects check mode; use syntax checks rather than presenting
 `--check` as a dry run of capture/removal.
 
@@ -524,6 +541,28 @@ A successful playbook/configuration comparison is not proof of uninterrupted
 traffic or complete service restoration.
 
 ## Manifest Storage and Recovery
+
+For server execution, the sample root is
+`/var/lib/catalystcenter-runner/snapshots/sameip`. On 8601 use a directory under
+`/var/lib/catalystcenter-runner-demo` instead. Both phases must use the same
+complete capture; moving execution hosts requires securely transferring that
+capture, not creating an empty replacement directory.
+
+For a supported phase-2 serial correction, use the original snapshot as the
+source, a distinct recovery directory, and the exact incorrect saved serial:
+
+```yaml
+switch_refresh_sda_fabric_edge_same_ip_snapshot_dir: /protected/original
+switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir: /protected/recovered
+switch_refresh_sda_fabric_edge_same_ip_serial_corrections:
+  - batch: example-batch
+    management_ip: "192.0.2.10"
+    expected_saved_serial: "WRONG123456"
+```
+
+The matching device mapping must contain the corrected replacement serial.
+Use Restore, not capture-and-remove. The updated collection checks correction
+eligibility and preserves the source snapshot. Do not manually edit manifests.
 
 Manifests reside on the Ansible control node:
 
@@ -632,7 +671,7 @@ operation is active.
 | Missing manifest | Verify snapshot root, batch name and completed phase-1 capture. |
 | Fingerprint mismatch | Compare original inputs; preserve manifests and request controlled recovery. |
 | Readiness keeps retrying | Compare exact Inventory IP, serial, UUID, FQDN, Managed states and reachability. |
-| Replacement hostname differs from capture | Configure the captured hostname/domain and resync Inventory. |
+| Replacement hostname differs from capture | Updated collection accepts the expected FQDN or matching short name; inspect expected/observed values before changing device settings. |
 | Wrong image assigned in PnP | Stop through supported controls and resolve controller image selection; deleting local files is not a fix. |
 | LAN Automation stop requested | Inspect individual PnP task state; session stop is not proof an image task was canceled. |
 | Verification or traffic fails | Preserve evidence and use the approved manual recovery procedure. |
