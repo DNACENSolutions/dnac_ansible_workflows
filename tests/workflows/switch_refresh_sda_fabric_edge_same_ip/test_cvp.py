@@ -1,6 +1,11 @@
 """Offline same-IP schema and wrapper checks; never contact a controller."""
 import copy
+import json
+import os
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 import yamale
@@ -58,6 +63,45 @@ class SameIpCvpTests(unittest.TestCase):
             self.assertLess(approval, invocation)
             self.assertIn('same_ip_phase_approved | default(false) | bool', tasks[approval]['ansible.builtin.assert']['that'])
             self.assertEqual(tasks[invocation]['vars']['switch_refresh_sda_fabric_edge_same_ip_phase'], phase)
+
+    def test_inventory_connection_execution(self):
+        for phase in ('capture_and_remove', 'restore'):
+            for prefix in ('catalyst_center_', 'catalystcenter_'):
+                with self.subTest(phase=phase, prefix=prefix), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    tasks = root / 'ansible_collections/cisco/catalystcenter/roles/switch_refresh_sda_fabric_edge_same_ip/tasks'
+                    tasks.mkdir(parents=True)
+                    marker = root / 'called'
+                    checks = [
+                        'catalystcenter_host == "controller.example.test"',
+                        'catalystcenter_username == "test-user"',
+                        'catalystcenter_password == "test-password"',
+                        'catalystcenter_port | int == 8443',
+                        'not catalystcenter_verify | bool',
+                        'catalystcenter_log_level == "WARNING"',
+                        'switch_refresh_sda_fabric_edge_same_ip_phase == expected_phase']
+                    (tasks / 'main.yml').write_text(yaml.safe_dump([
+                        {'ansible.builtin.assert': {'that': checks}},
+                        {'ansible.builtin.copy': {'content': 'called', 'dest': str(marker)}}]))
+                    values = {prefix + key: value for key, value in dict(
+                        host='controller.example.test', username='test-user', password='test-password',
+                        port=8443, verify=False, log_level='WARNING').items()}
+                    (root / 'hosts.yml').write_text(yaml.safe_dump({
+                        'catalyst_center_hosts': {'hosts': {'test_controller': values}}}))
+                    (root / 'input.yml').write_text(yaml.safe_dump(self.sample))
+                    env = dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(root),
+                               ANSIBLE_LOCAL_TEMP=str(root / 'local'), ANSIBLE_REMOTE_TEMP=str(root / 'remote'),
+                               ANSIBLE_NOCOLOR='1', OBJC_DISABLE_INITIALIZE_FORK_SAFETY='YES')
+                    result = subprocess.run([
+                        str(Path(sys.executable).parent / 'ansible-playbook'),
+                        '-i', str(root / 'hosts.yml'),
+                        str(WORKFLOW / 'playbook' / ('switch_refresh_sda_fabric_edge_same_ip_' + phase + '.yml')),
+                        '-e', json.dumps(dict(VARS_FILE_PATH=str(root / 'input.yml'),
+                                             same_ip_phase_approved=True, expected_phase=phase,
+                                             ansible_python_interpreter=sys.executable))],
+                        env=env, capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertTrue(marker.exists())
 
 
 if __name__ == '__main__':

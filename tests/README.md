@@ -9,7 +9,8 @@ python -m unittest discover -s tests/workflows/switch_refresh_sda_fabric_edge_sa
 ```
 
 Border tests execute wrapper playbooks against a temporary stub collection.
-Same-IP tests validate schema inputs and inspect approval/phase wiring. Neither
+Same-IP tests validate schema inputs, inspect approval/phase wiring and execute
+both wrappers with a stub role using both controller variable naming formats. Neither
 suite invokes a live Catalyst Center. These are development regression tests,
 not a prerequisite automatically executed by dashboard workflow launches.
 

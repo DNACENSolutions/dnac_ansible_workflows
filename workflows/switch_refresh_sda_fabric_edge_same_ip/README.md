@@ -10,6 +10,11 @@ This workflow wraps
 `cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip` and provides two
 separate phase playbooks:
 
+Both wrappers accept Inventory connection variables named `catalyst_center_*`
+or `catalystcenter_*`, preferring the former when both are defined. They resolve
+credentials before invoking the role without logging their values. Environment
+lookups in Inventory still require the corresponding job environment variables.
+
 | Phase | Purpose |
 | --- | --- |
 | **Capture and Remove** | Capture and validate old-device configuration, save durable recovery manifests, and remove old controller configuration and identities. |
