@@ -1,4 +1,5 @@
 ---
+switch_refresh_sda_fabric_border_phase: enum('prepare', 'cutover', required=False)
 switch_refresh_sda_fabric_border_work_dir: str(required=False)
 switch_refresh_sda_fabric_border_manifest_dir: str(required=False)
 switch_refresh_sda_fabric_border_cutover_approved: bool(required=False)
@@ -10,6 +11,7 @@ switch_refresh_sda_fabric_border_device_info_lookup_timeout: int(min=1, required
 switch_refresh_sda_fabric_border_device_info_lookup_retries: int(min=1, required=False)
 switch_refresh_sda_fabric_border_device_info_lookup_interval: int(min=1, required=False)
 switch_refresh_sda_fabric_border_inventory_readiness_timeout: int(min=1, required=False)
+switch_refresh_sda_fabric_border_inventory_readiness_poll_interval: int(min=1, required=False)
 switch_refresh_sda_fabric_border_provision_validation_timeout: int(min=1, required=False)
 switch_refresh_sda_fabric_border_provision_validation_poll_interval: int(min=1, required=False)
 switch_refresh_sda_fabric_border_lan_automation_completion_timeout: int(min=1, required=False)

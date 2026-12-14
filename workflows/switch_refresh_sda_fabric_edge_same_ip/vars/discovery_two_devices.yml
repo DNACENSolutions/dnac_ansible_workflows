@@ -1,5 +1,5 @@
 switch_refresh_sda_fabric_edge_same_ip_snapshot_dir: >-
-  /Users/petejasw/edge-refresh-manifests/sameip
+  /var/lib/catalystcenter-runner/snapshots/sameip
 
 switch_refresh_sda_fabric_edge_same_ip_config_verify: true
 switch_refresh_sda_fabric_edge_same_ip_swim_enabled: false

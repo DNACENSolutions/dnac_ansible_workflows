@@ -7,6 +7,8 @@ __pycache__/
 inventory/demo_lab/001-dnac_inventory.yml
 ansible_vault_encrypted_inputs
 tests/*
+!tests/README.md
+!tests/workflows/
 host_inventory_*
 vars_*
 __pycache__
