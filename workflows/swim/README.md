@@ -649,6 +649,41 @@ swim_details:
         image_activation_timeout: 10800
 ```
 
+## Activate a Catalyst 9800-L base image with an SMU and APSP
+
+Import the matching base image, Software Maintenance Upgrade (SMU), and AP
+Service Pack (APSP) into Catalyst Center and distribute them to the target
+controller before running this activation example. Replace
+`YOUR_WLC_SERIAL_NUMBER` with the target controller's serial number. The
+example uses `force_activation` to allow a deliberate activation when the
+controller already reports the base image as compliant.
+
+Save the following as `workflows/swim/vars/swim_wlc_smu_apsp.yml`:
+
+```yaml
+---
+catalyst_center_version: "2.3.7.9"
+catalyst_center_verify: true
+catalyst_center_log: true
+catalyst_center_log_level: INFO
+catalyst_center_log_file_path: "./swim-9800-smu-apsp.log"
+catalyst_center_log_append: false
+
+swim_details:
+  activation_batch_size: 1
+  activation_poll_interval: 30
+  activate_images:
+    - image_activation_details:
+        image_name: "C9800-L-universalk9_wlc.17.15.06.SPA.bin"
+        smu_image_names:
+          - "C9800-L-universalk9_wlc.17.15.06.CSCwv38974.SPA.smu.bin"
+          - "C9800-L-universalk9_wlc.17.15.06.CSCww90445.SPA.apsp.bin"
+        device_serial_number: "YOUR_WLC_SERIAL_NUMBER"
+        force_activation: true
+        distribute_if_needed: false
+        image_activation_timeout: 10800
+```
+
 ## WLC conversion
 
 `convert_to_wlc: true` bypasses the normal IMAGE compliance check for a supported
@@ -1076,6 +1111,7 @@ image_activation_details:
   schedule_validate: bool(required=False)
   site_name: str(required=False)
   sub_package_images: list(str(), required=False)
+  smu_image_names: list(str(), required=False)
   image_activation_timeout: int(required=False, default=3600)
   convert_to_wlc: bool(required=False, default=False)
   compatible_features: list(include('compatible_features_type'), required=False)
