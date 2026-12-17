@@ -1,0 +1,59 @@
+---
+- name: Inspect replacement claim checkpoint
+  ansible.builtin.stat:
+    path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/replacement_claim.json"
+  register: replacement_claim_checkpoint
+- name: Inspect reviewed deployment file
+  ansible.builtin.stat:
+    path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/reviewed_refresh.yml"
+  register: reviewed_file
+- name: Require replacement claim and reviewed input
+  ansible.builtin.assert:
+    that:
+      - replacement_claim_checkpoint.stat.exists
+      - reviewed_file.stat.exists
+      - reviewed_file.stat.size | int > 0
+    fail_msg: >-
+      Claim the replacement and create a non-empty reviewed_refresh.yml for
+      {{ refresh_batch.name }}/{{ refresh_mapping.name }} before restore.
+- name: Load reviewed deployment input
+  ansible.builtin.set_fact:
+    reviewed_refresh: >-
+      {{ lookup('ansible.builtin.file', switch_refresh_non_fabric_work_dir ~ '/' ~
+                refresh_batch.name ~ '/' ~ refresh_mapping.name ~ '/reviewed_refresh.yml') | from_yaml }}
+  no_log: true
+- name: Validate reviewed destination and template content
+  ansible.builtin.assert:
+    that:
+      - reviewed_refresh.config.destination_device_serial_number == refresh_mapping.new.serial_number
+      - reviewed_refresh.config.templates | length > 0
+    fail_msg: >-
+      The reviewed input must target {{ refresh_mapping.new.serial_number }} and
+      contain at least one template.
+- name: Deploy captured templates to replacement
+  cisco.catalystcenter.switch_refresh_non_fabric_workflow_manager:
+    catalystcenter_host: "{{ non_fabric_controller.host }}"
+    catalystcenter_username: "{{ non_fabric_controller.username }}"
+    catalystcenter_password: "{{ non_fabric_controller.password }}"
+    catalystcenter_port: "{{ non_fabric_controller.port }}"
+    catalystcenter_version: "{{ non_fabric_controller.version }}"
+    catalystcenter_verify: "{{ non_fabric_controller.verify }}"
+    catalystcenter_debug: "{{ non_fabric_controller.debug }}"
+    catalystcenter_log: "{{ non_fabric_controller.log }}"
+    catalystcenter_log_level: "{{ non_fabric_controller.log_level }}"
+    catalystcenter_log_file_path: "{{ non_fabric_controller.log_file_path }}"
+    catalystcenter_api_task_timeout: "{{ non_fabric_controller.api_task_timeout }}"
+    config_verify: "{{ switch_refresh_non_fabric_config_verify | default(true) }}"
+    state: merged
+    config: "{{ reviewed_refresh.config }}"
+  register: non_fabric_restore
+- name: Save restore result
+  ansible.builtin.copy:
+    content: >-
+      {{ {'batch': refresh_batch.name, 'mapping': refresh_mapping.name,
+           'message': non_fabric_restore.msg | default('completed')} | to_nice_json }}
+    dest: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/restore_result.json"
+    mode: "0600"
+- name: Display restore summary
+  ansible.builtin.debug:
+    msg: "{{ refresh_batch.name }}/{{ refresh_mapping.name }}: {{ non_fabric_restore.msg }}"

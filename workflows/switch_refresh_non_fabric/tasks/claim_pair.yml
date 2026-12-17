@@ -1,0 +1,47 @@
+---
+- name: Inspect source-removal checkpoint
+  ansible.builtin.stat:
+    path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/source_controller_removal.json"
+  register: source_removal_checkpoint
+- name: Validate replacement identity and PnP claim
+  ansible.builtin.assert:
+    that:
+      - source_removal_checkpoint.stat.exists
+      - refresh_mapping.new.pnp_claim | default([]) | length > 0
+      - refresh_mapping.new.serial_number | trim | length > 0
+      - refresh_mapping.logical_identity.hostname | trim | length > 0
+      - refresh_mapping.logical_identity.management_ip | trim | length > 0
+      - refresh_mapping.new.serial_number in (refresh_mapping.new.pnp_claim | to_json)
+      - refresh_mapping.logical_identity.hostname in (refresh_mapping.new.pnp_claim | to_json)
+      - refresh_mapping.logical_identity.management_ip in (refresh_mapping.new.pnp_claim | to_json)
+    fail_msg: >-
+      Complete source removal and define a PnP claim containing the mapped
+      replacement serial, reused hostname, and reused management IP.
+  no_log: true
+- name: Claim replacement and apply Day-0 template
+  cisco.catalystcenter.pnp_workflow_manager:
+    catalystcenter_host: "{{ non_fabric_controller.host }}"
+    catalystcenter_username: "{{ non_fabric_controller.username }}"
+    catalystcenter_password: "{{ non_fabric_controller.password }}"
+    catalystcenter_port: "{{ non_fabric_controller.port }}"
+    catalystcenter_version: "{{ non_fabric_controller.version }}"
+    catalystcenter_verify: "{{ non_fabric_controller.verify }}"
+    catalystcenter_debug: "{{ non_fabric_controller.debug }}"
+    catalystcenter_log: "{{ non_fabric_controller.log }}"
+    catalystcenter_log_level: "{{ non_fabric_controller.log_level }}"
+    catalystcenter_log_file_path: "{{ non_fabric_controller.log_file_path }}"
+    catalystcenter_api_task_timeout: "{{ non_fabric_controller.api_task_timeout }}"
+    config_verify: true
+    state: merged
+    config: "{{ refresh_mapping.new.pnp_claim }}"
+  no_log: true
+- name: Record sanitized replacement claim checkpoint
+  ansible.builtin.copy:
+    content: >-
+      {{ {'batch': refresh_batch.name, 'mapping': refresh_mapping.name,
+           'replacement_serial_number': refresh_mapping.new.serial_number,
+           'logical_hostname': refresh_mapping.logical_identity.hostname,
+           'logical_management_ip': refresh_mapping.logical_identity.management_ip,
+           'claim_invoked': true} | to_nice_json }}
+    dest: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/replacement_claim.json"
+    mode: "0600"

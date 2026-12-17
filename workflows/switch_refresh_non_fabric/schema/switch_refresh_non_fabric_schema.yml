@@ -1,0 +1,42 @@
+---
+source_removal_approved: bool(required=False)
+identity_handoff_approved: bool(required=False)
+restore_approved: bool(required=False)
+switch_refresh_non_fabric_work_dir: str(min=1)
+switch_refresh_non_fabric_config_verify: bool(required=False)
+switch_refresh_non_fabric_batches: list(include('batch'), min=1)
+---
+batch:
+  name: str(min=1, max=64, matches='^[A-Za-z0-9][A-Za-z0-9_.-]*$')
+  device_mapping: list(include('device_mapping'), min=1)
+device_mapping:
+  name: str(min=1, max=64, matches='^[A-Za-z0-9][A-Za-z0-9_.-]*$')
+  old: include('old_device')
+  new: include('new_device')
+  logical_identity: include('logical_identity')
+  generator: include('generator')
+old_device:
+  management_ip: str(min=1)
+  serial_number: str(min=1)
+  template_cleanup: list(map(), required=False)
+new_device:
+  serial_number: str(min=1)
+  pnp_claim: list(map(), min=1)
+logical_identity:
+  hostname: str(min=1)
+  management_ip: str(min=1)
+generator:
+  interface_migration: bool(required=False)
+  interface_mappings: list(include('interface_mapping'), required=False)
+  exclude_templates: list(include('exclude_template'), required=False)
+  include_templates: list(include('include_template'), required=False)
+  exclude_commands: list(str(), required=False)
+interface_mapping:
+  source_interface_name: str(min=1)
+  destination_interface_name: str(min=1)
+exclude_template:
+  project_name: str(min=1, required=False)
+  template_name: str(min=1)
+include_template:
+  project_name: str(min=1)
+  template_name: str(min=1)

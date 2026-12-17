@@ -1,0 +1,9 @@
+---
+- name: Validate source-removal batch
+  ansible.builtin.include_tasks: validate_batch.yml
+- name: Remove each source mapping in batch
+  ansible.builtin.include_tasks: remove_pair.yml
+  loop: "{{ refresh_batch.device_mapping }}"
+  loop_control:
+    loop_var: refresh_mapping
+    label: "{{ refresh_mapping.name | default('unnamed-mapping') }}"

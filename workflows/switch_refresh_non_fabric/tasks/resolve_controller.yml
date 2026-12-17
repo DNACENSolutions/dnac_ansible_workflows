@@ -1,0 +1,29 @@
+---
+- name: Resolve Catalyst Center connection variables
+  ansible.builtin.set_fact:
+    non_fabric_controller:
+      host: "{{ catalyst_center_host | default(catalystcenter_host | default('')) }}"
+      username: "{{ catalyst_center_username | default(catalystcenter_username | default('')) }}"
+      password: "{{ catalyst_center_password | default(catalystcenter_password | default('')) }}"
+      port: "{{ catalyst_center_port | default(catalystcenter_port | default('')) }}"
+      version: "{{ catalyst_center_version | default(catalystcenter_version | default('')) }}"
+      verify: "{{ catalyst_center_verify | default(catalystcenter_verify | default(true)) }}"
+      debug: "{{ catalyst_center_debug | default(catalystcenter_debug | default(false)) }}"
+      log: "{{ catalyst_center_log | default(catalystcenter_log | default(false)) }}"
+      log_level: "{{ catalyst_center_log_level | default(catalystcenter_log_level | default('INFO')) }}"
+      log_file_path: "{{ catalyst_center_log_file_path | default(catalystcenter_log_file_path | default(omit)) }}"
+      api_task_timeout: "{{ catalyst_center_api_task_timeout | default(catalystcenter_api_task_timeout | default(1200)) }}"
+  no_log: true
+
+- name: Require Catalyst Center connection variables
+  ansible.builtin.assert:
+    that:
+      - non_fabric_controller.host | string | trim | length > 0
+      - non_fabric_controller.username | string | trim | length > 0
+      - non_fabric_controller.password | string | length > 0
+      - non_fabric_controller.port | string | trim | length > 0
+      - non_fabric_controller.version | string | trim | length > 0
+    fail_msg: >-
+      Supply Catalyst Center host, username, password, port, and version through
+      inventory, environment-backed inventory, or Ansible Vault.
+  no_log: true

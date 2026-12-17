@@ -1,0 +1,56 @@
+---
+- name: Validate capture mapping
+  ansible.builtin.assert:
+    that:
+      - refresh_mapping.name is defined
+      - refresh_mapping.name is match('^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$')
+      - "'..' not in refresh_mapping.name"
+      - refresh_mapping.old.management_ip | trim | length > 0
+      - refresh_mapping.old.serial_number | trim | length > 0
+      - refresh_mapping.new.serial_number | trim | length > 0
+      - refresh_mapping.logical_identity.hostname | trim | length > 0
+      - refresh_mapping.logical_identity.management_ip | trim | length > 0
+      - refresh_mapping.old.management_ip == refresh_mapping.logical_identity.management_ip
+    fail_msg: >-
+      Each mapping needs a path-safe name, old IP/serial, replacement serial,
+      hostname, and a logical management IP equal to the old management IP.
+- name: Create protected pair artifact directory
+  ansible.builtin.file:
+    path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}"
+    state: directory
+    mode: "0700"
+- name: Generate replacement configuration from source deployment history
+  cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator:
+    catalystcenter_host: "{{ non_fabric_controller.host }}"
+    catalystcenter_username: "{{ non_fabric_controller.username }}"
+    catalystcenter_password: "{{ non_fabric_controller.password }}"
+    catalystcenter_port: "{{ non_fabric_controller.port }}"
+    catalystcenter_version: "{{ non_fabric_controller.version }}"
+    catalystcenter_verify: "{{ non_fabric_controller.verify }}"
+    catalystcenter_debug: "{{ non_fabric_controller.debug }}"
+    catalystcenter_log: "{{ non_fabric_controller.log }}"
+    catalystcenter_log_level: "{{ non_fabric_controller.log_level }}"
+    catalystcenter_log_file_path: "{{ non_fabric_controller.log_file_path }}"
+    catalystcenter_api_task_timeout: "{{ non_fabric_controller.api_task_timeout }}"
+    state: gathered
+    file_path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/generated_refresh.yml"
+    backup_file_path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/generated_refresh_backup.yml"
+    config:
+      source_device_ip: "{{ refresh_mapping.old.management_ip }}"
+      destination_device_serial_number: "{{ refresh_mapping.new.serial_number }}"
+      interface_migration: "{{ refresh_mapping.generator.interface_migration | default(false) }}"
+      interface_mappings: "{{ refresh_mapping.generator.interface_mappings | default(omit) }}"
+      exclude_templates: "{{ refresh_mapping.generator.exclude_templates | default(omit) }}"
+      include_templates: "{{ refresh_mapping.generator.include_templates | default(omit) }}"
+      exclude_commands: "{{ refresh_mapping.generator.exclude_commands | default(omit) }}"
+  register: non_fabric_capture
+- name: Save capture summary
+  ansible.builtin.copy:
+    content: >-
+      {{ {'batch': refresh_batch.name, 'mapping': refresh_mapping.name,
+           'message': non_fabric_capture.msg | default('completed')} | to_nice_json }}
+    dest: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/capture_summary.json"
+    mode: "0600"
+- name: Display capture summary
+  ansible.builtin.debug:
+    msg: "{{ refresh_batch.name }}/{{ refresh_mapping.name }}: {{ non_fabric_capture.msg }}"

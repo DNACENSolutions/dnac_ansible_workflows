@@ -1,0 +1,17 @@
+---
+# Copy this file outside the repository's tracked paths, replace null values,
+# and encrypt it with ansible-vault before use. Never commit plaintext secrets.
+
+vault_catalyst_center_username: null
+vault_catalyst_center_password: null
+
+vault_non_fabric_cli_username: null
+vault_non_fabric_cli_password: null
+vault_non_fabric_enable_password: null
+vault_non_fabric_snmp_username: null
+vault_non_fabric_snmp_password: null
+
+# Optional sensitive or site-specific Day-0 parameters are merged into each
+# pair's template_params map. Keep the real values only in encrypted Vault.
+vault_non_fabric_pair1_day0_extra_template_params: {}
+vault_non_fabric_pair2_day0_extra_template_params: {}

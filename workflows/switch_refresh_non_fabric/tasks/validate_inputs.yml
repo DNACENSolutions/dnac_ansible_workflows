@@ -1,0 +1,78 @@
+---
+- name: Initialize batch uniqueness checks
+  ansible.builtin.set_fact:
+    refresh_batch_names: []
+    refresh_mapping_keys: []
+    refresh_source_ips: []
+    refresh_source_serials: []
+    refresh_replacement_serials: []
+    refresh_logical_hostnames: []
+
+- name: Validate every batch name and mapping list
+  ansible.builtin.assert:
+    that:
+      - item.name is defined
+      - item.name is match('^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$')
+      - "'..' not in item.name"
+      - item.device_mapping is defined
+      - item.device_mapping | length > 0
+    fail_msg: Each batch needs a unique path-safe name and at least one mapping.
+  loop: "{{ switch_refresh_non_fabric_batches }}"
+  loop_control:
+    label: "{{ item.name | default('unnamed-batch') }}"
+  no_log: true
+
+- name: Collect batch names
+  ansible.builtin.set_fact:
+    refresh_batch_names: "{{ refresh_batch_names + [item.name] }}"
+  loop: "{{ switch_refresh_non_fabric_batches }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Validate every source-to-replacement mapping
+  ansible.builtin.assert:
+    that:
+      - item.1.name is defined
+      - item.1.name is match('^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$')
+      - "'..' not in item.1.name"
+      - item.1.old.management_ip | trim | length > 0
+      - item.1.old.serial_number | trim | length > 0
+      - item.1.new.serial_number | trim | length > 0
+      - item.1.logical_identity.hostname | trim | length > 0
+      - item.1.logical_identity.management_ip | trim | length > 0
+      - item.1.old.management_ip == item.1.logical_identity.management_ip
+      - item.1.old.serial_number != item.1.new.serial_number
+    fail_msg: >-
+      Each mapping needs a unique path-safe name, distinct old/new serials, and
+      a logical hostname/IP. The logical IP must equal the old management IP.
+  loop: "{{ switch_refresh_non_fabric_batches | subelements('device_mapping') }}"
+  loop_control:
+    label: "{{ item.0.name | default('unnamed-batch') }}/{{ item.1.name | default('unnamed-mapping') }}"
+  no_log: true
+
+- name: Collect mapping identities
+  ansible.builtin.set_fact:
+    refresh_mapping_keys: "{{ refresh_mapping_keys + [item.0.name ~ '/' ~ item.1.name] }}"
+    refresh_source_ips: "{{ refresh_source_ips + [item.1.old.management_ip] }}"
+    refresh_source_serials: "{{ refresh_source_serials + [item.1.old.serial_number] }}"
+    refresh_replacement_serials: "{{ refresh_replacement_serials + [item.1.new.serial_number] }}"
+    refresh_logical_hostnames: "{{ refresh_logical_hostnames + [item.1.logical_identity.hostname] }}"
+  loop: "{{ switch_refresh_non_fabric_batches | subelements('device_mapping') }}"
+  loop_control:
+    label: "{{ item.0.name }}/{{ item.1.name }}"
+  no_log: true
+
+- name: Reject duplicate or cross-paired identities
+  ansible.builtin.assert:
+    that:
+      - refresh_batch_names | unique | length == refresh_batch_names | length
+      - refresh_mapping_keys | unique | length == refresh_mapping_keys | length
+      - refresh_source_ips | unique | length == refresh_source_ips | length
+      - refresh_source_serials | unique | length == refresh_source_serials | length
+      - refresh_replacement_serials | unique | length == refresh_replacement_serials | length
+      - refresh_logical_hostnames | unique | length == refresh_logical_hostnames | length
+      - refresh_source_serials | intersect(refresh_replacement_serials) | length == 0
+    fail_msg: >-
+      Batch/pair names, source IPs, logical hostnames, and source/replacement
+      serials must be unique. A serial cannot appear on both sides of the refresh.
