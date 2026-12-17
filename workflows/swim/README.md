@@ -675,7 +675,7 @@ swim_details:
   activate_images:
     - image_activation_details:
         image_name: "C9800-L-universalk9_wlc.17.15.06.SPA.bin"
-        smu_image_names:
+        sub_package_images:
           - "C9800-L-universalk9_wlc.17.15.06.CSCwv38974.SPA.smu.bin"
           - "C9800-L-universalk9_wlc.17.15.06.CSCww90445.SPA.apsp.bin"
         device_serial_number: "YOUR_WLC_SERIAL_NUMBER"
@@ -1111,7 +1111,6 @@ image_activation_details:
   schedule_validate: bool(required=False)
   site_name: str(required=False)
   sub_package_images: list(str(), required=False)
-  smu_image_names: list(str(), required=False)
   image_activation_timeout: int(required=False, default=3600)
   convert_to_wlc: bool(required=False, default=False)
   compatible_features: list(include('compatible_features_type'), required=False)
