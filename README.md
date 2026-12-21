@@ -153,8 +153,10 @@ Enhance scalability and flexibility with Jinja-based templates support. These te
 | 2.3.7.7 | 2.3.7.6   | latest   | latest |
 | 2.3.7.9 | 2.3.7.9   | latest   | latest |
 | 2.3.7.10 | 2.3.7.9   | latest   | latest |
-| 3.1.6.x | 3.1.6.0   | latest   | latest |
-
+| 2.3.7.11 | 2.3.7.9   | latest   | latest |
+| 2.3.7.12 | 2.3.7.9   | latest   | latest |
+| 3.1.6.0 | 3.1.6.0   | latest   | latest |
+| 3.2.3.0 | 3.1.6.0   | latest   | latest |
 # Prerequisites
 Before using these Ansible workflows, ensure that you have the following prerequisites:
 
