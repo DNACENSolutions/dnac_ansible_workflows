@@ -18,7 +18,11 @@ This repository provides Cisco-validated Ansible playbooks to automate Catalyst 
 | 2.3.7.6 | 2.3.7.6   | latest   | latest |
 | 2.3.7.7 | 2.3.7.6   | latest   | latest |
 | 2.3.7.9 | 2.3.7.9   | latest   | latest |
-
+| 2.3.7.10 | 2.3.7.9   | latest   | latest |
+| 2.3.7.11 | 2.3.7.9   | latest   | latest |
+| 2.3.7.12 | 2.3.7.9   | latest   | latest |
+| 3.1.6.0 | 3.1.6.0   | latest   | latest |
+| 3.2.3.0 | 3.2.3.0   | latest   | latest |
 # Released Versions
 v2.3.7.6.1
 
