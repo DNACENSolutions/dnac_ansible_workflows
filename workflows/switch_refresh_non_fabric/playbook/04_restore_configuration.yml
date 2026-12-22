@@ -1,0 +1,33 @@
+---
+- name: Restore captured configurations to non-fabric replacement batches
+  hosts: catalyst_center_hosts
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Load input variables from vars file when VARS_FILE_PATH is provided
+      ansible.builtin.include_vars:
+        file: "{{ VARS_FILE_PATH }}"
+      when:
+        - VARS_FILE_PATH is defined
+        - VARS_FILE_PATH | length > 0
+      no_log: true
+    - name: Resolve Catalyst Center connection
+      ansible.builtin.include_tasks: ../tasks/resolve_controller.yml
+    - name: Require batch inputs and explicit restore approval
+      ansible.builtin.assert:
+        that:
+          - switch_refresh_non_fabric_work_dir is defined
+          - switch_refresh_non_fabric_batches is defined
+          - switch_refresh_non_fabric_batches | length > 0
+          - restore_approved | default(false) | bool
+        fail_msg: >-
+          Review every reviewed_refresh.yml file, then pass restore_approved=true
+          to deploy all mapped replacement configurations.
+    - name: Validate all batch and mapping identities
+      ansible.builtin.include_tasks: ../tasks/validate_inputs.yml
+    - name: Restore every replacement mapping
+      ansible.builtin.include_tasks: ../tasks/restore_batch.yml
+      loop: "{{ switch_refresh_non_fabric_batches }}"
+      loop_control:
+        loop_var: refresh_batch
+        label: "{{ refresh_batch.name | default('unnamed-batch') }}"

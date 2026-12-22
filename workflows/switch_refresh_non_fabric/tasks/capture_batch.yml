@@ -1,0 +1,14 @@
+---
+- name: Validate capture batch
+  ansible.builtin.include_tasks: validate_batch.yml
+- name: Create protected batch directory
+  ansible.builtin.file:
+    path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}"
+    state: directory
+    mode: "0700"
+- name: Capture each mapping in batch
+  ansible.builtin.include_tasks: capture_pair.yml
+  loop: "{{ refresh_batch.device_mapping }}"
+  loop_control:
+    loop_var: refresh_mapping
+    label: "{{ refresh_mapping.name | default('unnamed-mapping') }}"

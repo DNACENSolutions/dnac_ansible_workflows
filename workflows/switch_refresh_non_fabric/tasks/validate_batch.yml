@@ -1,0 +1,10 @@
+---
+- name: Validate refresh batch structure
+  ansible.builtin.assert:
+    that:
+      - refresh_batch.name is defined
+      - refresh_batch.name is match('^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$')
+      - "'..' not in refresh_batch.name"
+      - refresh_batch.device_mapping is defined
+      - refresh_batch.device_mapping | length > 0
+    fail_msg: Each batch needs a path-safe name and at least one device_mapping entry.

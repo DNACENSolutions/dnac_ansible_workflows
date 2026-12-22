@@ -1,0 +1,5 @@
+{
+  "summary": "Refresh one or more non-fabric switch pairs by capturing deployed templates, handing off each logical identity, claiming PnP replacements, and restoring generated configurations.",
+  "status": "draft",
+  "managed_by": "cisco"
+}

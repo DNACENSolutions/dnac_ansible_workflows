@@ -1,0 +1,76 @@
+---
+# Two-pair example. Every environment-specific value comes from environment
+# variables or encrypted Vault variables; no device or credential value is fixed here.
+switch_refresh_non_fabric_work_dir: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_REFRESH_WORK_DIR') }}"
+switch_refresh_non_fabric_config_verify: true
+switch_refresh_non_fabric_readiness_retries: 60
+switch_refresh_non_fabric_readiness_interval: 10
+
+switch_refresh_non_fabric_batches:
+  - name: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_BATCH_NAME') | default('two-device-refresh', true) }}"
+    device_mapping:
+      - name: pair-1
+        old:
+          management_ip: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_MANAGEMENT_IP') }}"
+          serial_number: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_SOURCE_SERIAL') }}"
+          template_cleanup: []
+        new:
+          serial_number: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_REPLACEMENT_SERIAL') }}"
+          pnp_claim:
+            - site_name: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_SITE_NAME') }}"
+              project_name: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_DAY0_PROJECT') }}"
+              template_name: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_DAY0_TEMPLATE') }}"
+              template_params: >-
+                {{ {
+                  lookup('ansible.builtin.env', 'NON_FABRIC_DAY0_IP_PARAMETER'): lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_MANAGEMENT_IP'),
+                  lookup('ansible.builtin.env', 'NON_FABRIC_DAY0_HOSTNAME_PARAMETER'): lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_LOGICAL_HOSTNAME')
+                } | combine(vault_non_fabric_pair1_day0_extra_template_params | default({})) }}
+              device_info:
+                - serial_number: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_REPLACEMENT_SERIAL') }}"
+                  hostname: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_LOGICAL_HOSTNAME') }}"
+                  pid: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_REPLACEMENT_PID') }}"
+                  state: Unclaimed
+                  authorize: true
+                  is_sudi_required: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_SUDI_REQUIRED') | bool }}"
+        logical_identity:
+          hostname: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_LOGICAL_HOSTNAME') }}"
+          management_ip: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_MANAGEMENT_IP') }}"
+        generator:
+          interface_migration: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR1_INTERFACE_MIGRATION') | bool }}"
+          interface_mappings: "{{ non_fabric_pair1_interface_mappings | default([]) }}"
+          exclude_templates: "{{ non_fabric_pair1_exclude_templates | default([]) }}"
+          include_templates: "{{ non_fabric_pair1_include_templates | default([]) }}"
+          exclude_commands: "{{ non_fabric_pair1_exclude_commands | default([]) }}"
+
+      - name: pair-2
+        old:
+          management_ip: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_MANAGEMENT_IP') }}"
+          serial_number: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_SOURCE_SERIAL') }}"
+          template_cleanup: []
+        new:
+          serial_number: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_REPLACEMENT_SERIAL') }}"
+          pnp_claim:
+            - site_name: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_SITE_NAME') }}"
+              project_name: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_DAY0_PROJECT') }}"
+              template_name: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_DAY0_TEMPLATE') }}"
+              template_params: >-
+                {{ {
+                  lookup('ansible.builtin.env', 'NON_FABRIC_DAY0_IP_PARAMETER'): lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_MANAGEMENT_IP'),
+                  lookup('ansible.builtin.env', 'NON_FABRIC_DAY0_HOSTNAME_PARAMETER'): lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_LOGICAL_HOSTNAME')
+                } | combine(vault_non_fabric_pair2_day0_extra_template_params | default({})) }}
+              device_info:
+                - serial_number: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_REPLACEMENT_SERIAL') }}"
+                  hostname: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_LOGICAL_HOSTNAME') }}"
+                  pid: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_REPLACEMENT_PID') }}"
+                  state: Unclaimed
+                  authorize: true
+                  is_sudi_required: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_SUDI_REQUIRED') | bool }}"
+        logical_identity:
+          hostname: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_LOGICAL_HOSTNAME') }}"
+          management_ip: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_MANAGEMENT_IP') }}"
+        generator:
+          interface_migration: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_PAIR2_INTERFACE_MIGRATION') | bool }}"
+          interface_mappings: "{{ non_fabric_pair2_interface_mappings | default([]) }}"
+          exclude_templates: "{{ non_fabric_pair2_exclude_templates | default([]) }}"
+          include_templates: "{{ non_fabric_pair2_include_templates | default([]) }}"
+          exclude_commands: "{{ non_fabric_pair2_exclude_commands | default([]) }}"

@@ -1,0 +1,84 @@
+---
+- name: Inspect generated deployment file
+  ansible.builtin.stat:
+    path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/generated_refresh.yml"
+  register: generated_file
+- name: Inspect generated backup file
+  ansible.builtin.stat:
+    path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/generated_refresh_backup.yml"
+  register: generated_backup_file
+- name: Require non-empty generated and backup files for mapping
+  ansible.builtin.assert:
+    that:
+      - generated_file.stat.exists
+      - generated_file.stat.size | int > 0
+      - generated_backup_file.stat.exists
+      - generated_backup_file.stat.size | int > 0
+    fail_msg: >-
+      Capture and preserve {{ refresh_batch.name }}/{{ refresh_mapping.name }}
+      before removing its source.
+- name: Verify current source identity before removing controller records
+  ansible.builtin.include_tasks: verify_source_identity.yml
+- name: Delete source-owned templates when explicitly listed
+  cisco.catalystcenter.template_workflow_manager:
+    catalystcenter_host: "{{ non_fabric_controller.host }}"
+    catalystcenter_username: "{{ non_fabric_controller.username }}"
+    catalystcenter_password: "{{ non_fabric_controller.password }}"
+    catalystcenter_port: "{{ non_fabric_controller.port }}"
+    catalystcenter_version: "{{ non_fabric_controller.version }}"
+    catalystcenter_verify: "{{ non_fabric_controller.verify }}"
+    catalystcenter_debug: "{{ non_fabric_controller.debug }}"
+    catalystcenter_log: "{{ non_fabric_controller.log }}"
+    catalystcenter_log_level: "{{ non_fabric_controller.log_level }}"
+    catalystcenter_log_file_path: "{{ non_fabric_controller.log_file_path }}"
+    catalystcenter_api_task_timeout: "{{ non_fabric_controller.api_task_timeout }}"
+    config_verify: true
+    state: deleted
+    config: "{{ refresh_mapping.old.template_cleanup }}"
+  when: refresh_mapping.old.template_cleanup | default([]) | length > 0
+- name: Delete source from inventory without changing running configuration
+  cisco.catalystcenter.inventory_workflow_manager:
+    catalystcenter_host: "{{ non_fabric_controller.host }}"
+    catalystcenter_username: "{{ non_fabric_controller.username }}"
+    catalystcenter_password: "{{ non_fabric_controller.password }}"
+    catalystcenter_port: "{{ non_fabric_controller.port }}"
+    catalystcenter_version: "{{ non_fabric_controller.version }}"
+    catalystcenter_verify: "{{ non_fabric_controller.verify }}"
+    catalystcenter_debug: "{{ non_fabric_controller.debug }}"
+    catalystcenter_log: "{{ non_fabric_controller.log }}"
+    catalystcenter_log_level: "{{ non_fabric_controller.log_level }}"
+    catalystcenter_log_file_path: "{{ non_fabric_controller.log_file_path }}"
+    catalystcenter_api_task_timeout: "{{ non_fabric_controller.api_task_timeout }}"
+    config_verify: true
+    state: deleted
+    config:
+      - ip_address_list:
+          - "{{ refresh_mapping.old.management_ip }}"
+        clean_config: false
+- name: Delete retired source PnP record
+  cisco.catalystcenter.pnp_workflow_manager:
+    catalystcenter_host: "{{ non_fabric_controller.host }}"
+    catalystcenter_username: "{{ non_fabric_controller.username }}"
+    catalystcenter_password: "{{ non_fabric_controller.password }}"
+    catalystcenter_port: "{{ non_fabric_controller.port }}"
+    catalystcenter_version: "{{ non_fabric_controller.version }}"
+    catalystcenter_verify: "{{ non_fabric_controller.verify }}"
+    catalystcenter_debug: "{{ non_fabric_controller.debug }}"
+    catalystcenter_log: "{{ non_fabric_controller.log }}"
+    catalystcenter_log_level: "{{ non_fabric_controller.log_level }}"
+    catalystcenter_log_file_path: "{{ non_fabric_controller.log_file_path }}"
+    catalystcenter_api_task_timeout: "{{ non_fabric_controller.api_task_timeout }}"
+    config_verify: true
+    state: deleted
+    config:
+      - device_info:
+          - serial_number: "{{ refresh_mapping.old.serial_number }}"
+- name: Record controller-side source removal
+  ansible.builtin.copy:
+    content: >-
+      {{ {'batch': refresh_batch.name, 'mapping': refresh_mapping.name,
+           'source_serial_number': refresh_mapping.old.serial_number,
+           'source_management_ip': refresh_mapping.old.management_ip,
+           'controller_records_removed': true} | to_nice_json }}
+    dest: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/source_controller_removal.json"
+    mode: "0600"

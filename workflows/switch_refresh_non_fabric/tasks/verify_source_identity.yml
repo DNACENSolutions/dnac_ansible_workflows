@@ -1,0 +1,40 @@
+---
+- name: Authenticate for source identity verification
+  ansible.builtin.uri:
+    url: "https://{{ non_fabric_controller.host }}:{{ non_fabric_controller.port }}/dna/system/api/v1/auth/token"
+    method: POST
+    url_username: "{{ non_fabric_controller.username }}"
+    url_password: "{{ non_fabric_controller.password }}"
+    force_basic_auth: true
+    validate_certs: "{{ non_fabric_controller.verify }}"
+    ca_path: "{{ catalyst_center_ca_path | default(omit) }}"
+    return_content: true
+    timeout: 30
+  register: source_identity_auth
+  changed_when: false
+  no_log: true
+
+- name: Read the device currently owning the source management IP
+  ansible.builtin.uri:
+    url: "https://{{ non_fabric_controller.host }}:{{ non_fabric_controller.port }}/dna/intent/api/v1/network-device?managementIpAddress={{ refresh_mapping.old.management_ip | urlencode }}"
+    method: GET
+    headers:
+      X-Auth-Token: "{{ source_identity_auth.json.Token }}"
+    validate_certs: "{{ non_fabric_controller.verify }}"
+    ca_path: "{{ catalyst_center_ca_path | default(omit) }}"
+    return_content: true
+    timeout: 30
+  register: source_identity_inventory
+  changed_when: false
+  no_log: true
+
+- name: Require the mapped old serial at the source management IP
+  ansible.builtin.assert:
+    that:
+      - source_identity_inventory.json.response | default([]) | length == 1
+      - source_identity_inventory.json.response[0].serialNumber == refresh_mapping.old.serial_number
+      - source_identity_inventory.json.response[0].managementIpAddress == refresh_mapping.old.management_ip
+    fail_msg: >-
+      Source identity does not match {{ refresh_batch.name }}/{{ refresh_mapping.name }}.
+      Verify the old serial at the mapped IP before capture or source removal.
+      Do not reuse completed-run inputs after the replacement owns that IP.
