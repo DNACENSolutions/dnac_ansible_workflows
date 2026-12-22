@@ -17,6 +17,8 @@
     fail_msg: >-
       Capture and preserve {{ refresh_batch.name }}/{{ refresh_mapping.name }}
       before removing its source.
+- name: Verify current source identity before removing controller records
+  ansible.builtin.include_tasks: verify_source_identity.yml
 - name: Delete source-owned templates when explicitly listed
   cisco.catalystcenter.template_workflow_manager:
     catalystcenter_host: "{{ non_fabric_controller.host }}"

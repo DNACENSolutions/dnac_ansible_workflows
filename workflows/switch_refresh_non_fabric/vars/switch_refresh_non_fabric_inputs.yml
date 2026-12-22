@@ -3,6 +3,8 @@
 # variables or encrypted Vault variables; no device or credential value is fixed here.
 switch_refresh_non_fabric_work_dir: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_REFRESH_WORK_DIR') }}"
 switch_refresh_non_fabric_config_verify: true
+switch_refresh_non_fabric_readiness_retries: 60
+switch_refresh_non_fabric_readiness_interval: 10
 
 switch_refresh_non_fabric_batches:
   - name: "{{ lookup('ansible.builtin.env', 'NON_FABRIC_BATCH_NAME') | default('two-device-refresh', true) }}"

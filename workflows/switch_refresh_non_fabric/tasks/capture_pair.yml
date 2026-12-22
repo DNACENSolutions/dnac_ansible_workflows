@@ -14,6 +14,8 @@
     fail_msg: >-
       Each mapping needs a path-safe name, old IP/serial, replacement serial,
       hostname, and a logical management IP equal to the old management IP.
+- name: Verify current source identity before capture
+  ansible.builtin.include_tasks: verify_source_identity.yml
 - name: Create protected pair artifact directory
   ansible.builtin.file:
     path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}"

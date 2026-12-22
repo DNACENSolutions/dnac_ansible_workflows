@@ -38,6 +38,9 @@ call. The wrapper therefore invokes them once per mapping, in deterministic
 order, while keeping the entire operation in one workflow run. Pair-specific
 directories prevent generated files from overwriting each other.
 
+For a single-pair run, retain only one entry under `device_mapping` in your
+local input file. All four phases use the same playbooks for one or more pairs.
+
 ## Files
 
 ```text
@@ -55,6 +58,7 @@ workflows/switch_refresh_non_fabric/
 │   ├── resolve_controller.yml
 │   ├── validate_inputs.yml
 │   ├── validate_batch.yml
+│   ├── verify_source_identity.yml
 │   ├── capture_batch.yml
 │   ├── capture_pair.yml
 │   ├── remove_batch.yml
@@ -67,6 +71,48 @@ workflows/switch_refresh_non_fabric/
     ├── switch_refresh_non_fabric_inputs.yml
     └── non_fabric_refresh_vault.example.yml
 ```
+
+## Prerequisites and Scope
+
+Run the playbooks on an Ansible control node with access to Catalyst Center.
+Prepare the following before starting:
+
+- **Existing source:** Each old switch is already onboarded, Managed/Reachable,
+  and assigned to the intended non-fabric site. Its required Day-N templates
+  have successful deployment history. Old-device discovery, onboarding, PnP
+  claiming and initial source template provisioning are outside this workflow.
+- **Non-fabric site:** Create the destination site and configure its applicable
+  network settings and device credentials. This workflow neither creates SDA
+  membership nor removes an active fabric role; release any fabric device
+  through its supported removal process before reusing it here.
+- **Replacement bootstrap:** The replacement has a working physical uplink,
+  unique bootstrap addressing, and routing to the controller/PnP service. If
+  your network uses IS-IS, configure the appropriate process, NET, interface
+  settings and MTU consistently with its neighbor. IS-IS is a deployment
+  prerequisite when used by your underlay, not a requirement imposed by PR85.
+  DHCP-based PnP environments may supply the bootstrap settings instead.
+- **PnP readiness:** Confirm the replacement serial is Unclaimed in Plug and
+  Play and select an existing Day-0 claim template. Ensure DNS/time settings,
+  HTTPS trust and any certificate revocation services required by the switch
+  are working. Do not bypass certificate validation to work around enrollment.
+- **Day-0 content:** The selected template must establish the reused management
+  IP/hostname and required management access (for example, CLI/SNMP). It must
+  preserve the routing needed for subsequent collection. Supply values through
+  variables/Vault, not hardcoded credentials or lab IPs.
+- **Identity handoff:** Retain console access and an approved way to isolate the
+  old switch and release its IP after capture/controller retirement. Removing
+  Inventory records does not remove the old switch's live IP or erase it.
+- **Validation baseline:** Record source configurations, relevant routing
+  neighbors and traffic tests before capture. Verify destination model/software
+  supports the features being migrated; successful template deployment alone
+  is not proof of operational equivalence.
+
+The four phases start with existing sources and onboard **only replacement
+switches**. They do not run Discovery or LAN Automation. Underlay bootstrap,
+physical cabling and source IP release remain operator prerequisites/actions;
+no extra source-onboarding logic is introduced.
+
+For the ordered command checklist, see [Execution guide](EXECUTION.md).
 
 ## Required Collection
 
@@ -187,6 +233,10 @@ generated files exist. Inventory deletion uses `clean_config: false`; it does
 not erase the physical switch. Template deletion occurs only for templates
 explicitly listed under `old.template_cleanup`.
 
+Before capture and again before any source deletion, the workflow verifies that
+the device currently at the source management IP has the mapped old serial.
+Completed-run inputs cannot be reused once the replacement owns that IP.
+
 ```bash
 ansible-playbook \
   -i workflows/switch_refresh_non_fabric/inventory/hosts.yml \
@@ -224,6 +274,28 @@ ansible-playbook \
 Continue only when every replacement is PnP `Provisioned`, Inventory `Managed`
 and reachable, and its serial matches its mapping.
 
+The claim phase waits for PnP completion, finds Inventory by replacement serial,
+and verifies the reused management IP and hostname before saving its checkpoint.
+If Inventory initially uses the bootstrap IP, it updates the management address
+to the mapped logical IP and waits for collection again. A terminal PnP error
+stops the phase. Configure `switch_refresh_non_fabric_readiness_retries` (default
+60) and `switch_refresh_non_fabric_readiness_interval` (default 10 seconds) for
+the lab's collection time; each polling task has its own retry budget.
+
+Keep controller certificate validation enabled. For a private CA, set
+`catalyst_center_ca_path` to the trusted PEM bundle for the built-in HTTPS
+readiness calls, and configure the collection SDK's trust store (for example,
+`REQUESTS_CA_BUNDLE`) to the same bundle. The clean switch also needs working
+underlay connectivity and trusted HTTPS PnP transport before claiming; this
+workflow does not install a switch CA or bootstrap the physical links.
+
+Removal and replacement checkpoints must match the current batch, pair and
+device identities. Restore also requires the saved claim checkpoint to record
+successful PnP provisioning and Inventory readiness. A checkpoint copied from
+another pair or left over after changing a mapping is rejected. Use a new work
+directory for each fresh execution; these checks do not establish checkpoint
+freshness when the same mapping is reused unchanged.
+
 ## Phase 4: Restore All Configurations
 
 ```bash
@@ -242,6 +314,18 @@ device.
 
 ## Validation
 
+Run the offline regression suite from the repository root in an environment
+containing Python, PyYAML and Ansible:
+
+```bash
+python -m unittest discover -s tests/workflows/switch_refresh_non_fabric -p 'test_*.py'
+```
+
+This suite executes real preflight assertions with synthetic inputs for one
+pair, two pairs, duplicate identities, wrong source IP ownership and mismatched
+checkpoints. It does not contact Catalyst Center. Validate the complete live
+flow separately for one and multiple pairs before deployment.
+
 For every pair, verify:
 
 1. The replacement uses the old logical hostname and management IP but its own
@@ -257,3 +341,16 @@ For every pair, verify:
 Add another mapping under `device_mapping`, give it a unique path-safe `name`,
 and provide its old, new, logical identity, PnP claim, and generator variables.
 The playbooks require no code change for three or more pairs.
+
+### Incomplete Inventory collection
+
+During PnP onboarding, Inventory may temporarily omit the serial, hostname,
+management IP, or collection status. The readiness check treats incomplete
+identity fields as not ready and retries within the configured limit. It never
+marks such a record as successfully claimed. A serial conflict involving a
+partial bootstrap record requires operator investigation; this workflow does
+not infer its ownership or alter another device to recover automatically.
+
+Template deployment success confirms controller deployment. Independently
+verify routing adjacencies and traffic against the source baseline before
+accepting a replacement as operational.

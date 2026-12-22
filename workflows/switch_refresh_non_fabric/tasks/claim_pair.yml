@@ -1,47 +1,154 @@
----
 - name: Inspect source-removal checkpoint
   ansible.builtin.stat:
-    path: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/source_controller_removal.json"
+    path: '{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/source_controller_removal.json'
   register: source_removal_checkpoint
 - name: Validate replacement identity and PnP claim
   ansible.builtin.assert:
     that:
-      - source_removal_checkpoint.stat.exists
-      - refresh_mapping.new.pnp_claim | default([]) | length > 0
-      - refresh_mapping.new.serial_number | trim | length > 0
-      - refresh_mapping.logical_identity.hostname | trim | length > 0
-      - refresh_mapping.logical_identity.management_ip | trim | length > 0
-      - refresh_mapping.new.serial_number in (refresh_mapping.new.pnp_claim | to_json)
-      - refresh_mapping.logical_identity.hostname in (refresh_mapping.new.pnp_claim | to_json)
-      - refresh_mapping.logical_identity.management_ip in (refresh_mapping.new.pnp_claim | to_json)
-    fail_msg: >-
-      Complete source removal and define a PnP claim containing the mapped
-      replacement serial, reused hostname, and reused management IP.
+    - source_removal_checkpoint.stat.exists
+    - refresh_mapping.new.pnp_claim | default([]) | length > 0
+    - refresh_mapping.new.serial_number | trim | length > 0
+    - refresh_mapping.logical_identity.hostname | trim | length > 0
+    - refresh_mapping.logical_identity.management_ip | trim | length > 0
+    - refresh_mapping.new.serial_number in (refresh_mapping.new.pnp_claim | to_json)
+    - refresh_mapping.logical_identity.hostname in (refresh_mapping.new.pnp_claim | to_json)
+    - refresh_mapping.logical_identity.management_ip in (refresh_mapping.new.pnp_claim | to_json)
+    fail_msg: Complete source removal and define a PnP claim containing the mapped replacement serial, reused hostname,
+      and reused management IP.
   no_log: true
+- name: Load source-removal checkpoint
+  ansible.builtin.set_fact:
+    source_removal_record: "{{ lookup('ansible.builtin.file', source_removal_checkpoint.stat.path) | from_json }}"
+  no_log: true
+- name: Require source-removal checkpoint for this mapping
+  ansible.builtin.assert:
+    that:
+    - source_removal_record.batch == refresh_batch.name
+    - source_removal_record.mapping == refresh_mapping.name
+    - source_removal_record.source_serial_number == refresh_mapping.old.serial_number
+    - source_removal_record.source_management_ip == refresh_mapping.old.management_ip
+    - source_removal_record.controller_records_removed | bool
+    fail_msg: Source-removal checkpoint does not match this batch and old device. Complete source removal for the current mapping first.
 - name: Claim replacement and apply Day-0 template
   cisco.catalystcenter.pnp_workflow_manager:
-    catalystcenter_host: "{{ non_fabric_controller.host }}"
-    catalystcenter_username: "{{ non_fabric_controller.username }}"
-    catalystcenter_password: "{{ non_fabric_controller.password }}"
-    catalystcenter_port: "{{ non_fabric_controller.port }}"
-    catalystcenter_version: "{{ non_fabric_controller.version }}"
-    catalystcenter_verify: "{{ non_fabric_controller.verify }}"
-    catalystcenter_debug: "{{ non_fabric_controller.debug }}"
-    catalystcenter_log: "{{ non_fabric_controller.log }}"
-    catalystcenter_log_level: "{{ non_fabric_controller.log_level }}"
-    catalystcenter_log_file_path: "{{ non_fabric_controller.log_file_path }}"
-    catalystcenter_api_task_timeout: "{{ non_fabric_controller.api_task_timeout }}"
+    catalystcenter_host: '{{ non_fabric_controller.host }}'
+    catalystcenter_username: '{{ non_fabric_controller.username }}'
+    catalystcenter_password: '{{ non_fabric_controller.password }}'
+    catalystcenter_port: '{{ non_fabric_controller.port }}'
+    catalystcenter_version: '{{ non_fabric_controller.version }}'
+    catalystcenter_verify: '{{ non_fabric_controller.verify }}'
+    catalystcenter_debug: '{{ non_fabric_controller.debug }}'
+    catalystcenter_log: '{{ non_fabric_controller.log }}'
+    catalystcenter_log_level: '{{ non_fabric_controller.log_level }}'
+    catalystcenter_log_file_path: '{{ non_fabric_controller.log_file_path }}'
+    catalystcenter_api_task_timeout: '{{ non_fabric_controller.api_task_timeout }}'
     config_verify: true
     state: merged
-    config: "{{ refresh_mapping.new.pnp_claim }}"
+    config: '{{ refresh_mapping.new.pnp_claim }}'
   no_log: true
+- name: Authenticate for replacement readiness checks
+  ansible.builtin.uri:
+    url: https://{{ non_fabric_controller.host }}:{{ non_fabric_controller.port }}/dna/system/api/v1/auth/token
+    method: POST
+    url_username: '{{ non_fabric_controller.username }}'
+    url_password: '{{ non_fabric_controller.password }}'
+    force_basic_auth: true
+    validate_certs: '{{ non_fabric_controller.verify }}'
+    return_content: true
+    timeout: 30
+    ca_path: '{{ catalyst_center_ca_path | default(omit) }}'
+  register: replacement_api_auth
+  changed_when: false
+  no_log: true
+- name: Wait for replacement PnP completion or a terminal error
+  register: replacement_pnp_status
+  until: "(replacement_pnp_status.json | default([]) |\n selectattr('deviceInfo.state', 'defined') |\n selectattr('deviceInfo.state',\
+    \ 'in', ['Provisioned', 'Error']) | list | length) == 1"
+  retries: '{{ switch_refresh_non_fabric_readiness_retries | default(60) | int }}'
+  delay: '{{ switch_refresh_non_fabric_readiness_interval | default(10) | int }}'
+  no_log: true
+  ansible.builtin.uri:
+    url: https://{{ non_fabric_controller.host }}:{{ non_fabric_controller.port }}/dna/intent/api/v1/onboarding/pnp-device?serialNumber={{
+      refresh_mapping.new.serial_number | urlencode }}
+    method: GET
+    headers:
+      X-Auth-Token: '{{ replacement_api_auth.json.Token }}'
+    validate_certs: '{{ non_fabric_controller.verify }}'
+    return_content: true
+    timeout: 30
+    ca_path: '{{ catalyst_center_ca_path | default(omit) }}'
+  changed_when: false
+- name: Require successful PnP provisioning
+  ansible.builtin.assert:
+    that:
+    - replacement_pnp_status.json | length == 1
+    - replacement_pnp_status.json[0].deviceInfo.serialNumber == refresh_mapping.new.serial_number
+    - replacement_pnp_status.json[0].deviceInfo.state == 'Provisioned'
+    fail_msg: PnP did not provision {{ refresh_batch.name }}/{{ refresh_mapping.name }}. Check Plug and Play history
+      for serial {{ refresh_mapping.new.serial_number }}.
+- name: Wait for replacement to appear in inventory by serial
+  register: replacement_initial_inventory
+  until: (replacement_initial_inventory.json.response | default([]) | length == 1) and (replacement_initial_inventory.json.response[0].serialNumber
+    == refresh_mapping.new.serial_number)
+  retries: '{{ switch_refresh_non_fabric_readiness_retries | default(60) | int }}'
+  delay: '{{ switch_refresh_non_fabric_readiness_interval | default(10) | int }}'
+  no_log: true
+  ansible.builtin.uri:
+    url: https://{{ non_fabric_controller.host }}:{{ non_fabric_controller.port }}/dna/intent/api/v1/network-device?serialNumber={{
+      refresh_mapping.new.serial_number | urlencode }}
+    method: GET
+    headers:
+      X-Auth-Token: '{{ replacement_api_auth.json.Token }}'
+    validate_certs: '{{ non_fabric_controller.verify }}'
+    return_content: true
+    timeout: 30
+    ca_path: '{{ catalyst_center_ca_path | default(omit) }}'
+  changed_when: false
+- name: Align replacement inventory management address to the logical identity
+  when: replacement_initial_inventory.json.response[0].managementIpAddress != refresh_mapping.logical_identity.management_ip
+  no_log: true
+  ansible.builtin.uri:
+    url: https://{{ non_fabric_controller.host }}:{{ non_fabric_controller.port }}/dna/intent/api/v1/network-device/{{
+      replacement_initial_inventory.json.response[0].id }}/management-address
+    method: PUT
+    headers:
+      X-Auth-Token: '{{ replacement_api_auth.json.Token }}'
+    validate_certs: '{{ non_fabric_controller.verify }}'
+    body_format: json
+    body:
+      newIP: '{{ refresh_mapping.logical_identity.management_ip }}'
+    return_content: true
+    timeout: 30
+    status_code:
+    - 200
+    - 202
+    ca_path: '{{ catalyst_center_ca_path | default(omit) }}'
+- name: Wait for replacement inventory identity and management readiness
+  register: replacement_inventory_status
+  until: (replacement_inventory_status.json.response | default([]) | length == 1) and ((replacement_inventory_status.json.response[0].serialNumber | default('', true))
+    == refresh_mapping.new.serial_number) and ((replacement_inventory_status.json.response[0].managementIpAddress | default('', true))
+    == refresh_mapping.logical_identity.management_ip) and ((replacement_inventory_status.json.response[0].hostname | default('', true)).split('.')[0]
+    | lower == refresh_mapping.logical_identity.hostname.split('.')[0] | lower) and ((replacement_inventory_status.json.response[0].reachabilityStatus | default('', true))
+    == 'Reachable') and ((replacement_inventory_status.json.response[0].collectionStatus | default('', true)) == 'Managed')
+  retries: '{{ switch_refresh_non_fabric_readiness_retries | default(60) | int }}'
+  delay: '{{ switch_refresh_non_fabric_readiness_interval | default(10) | int }}'
+  no_log: true
+  ansible.builtin.uri:
+    url: https://{{ non_fabric_controller.host }}:{{ non_fabric_controller.port }}/dna/intent/api/v1/network-device?serialNumber={{
+      refresh_mapping.new.serial_number | urlencode }}
+    method: GET
+    headers:
+      X-Auth-Token: '{{ replacement_api_auth.json.Token }}'
+    validate_certs: '{{ non_fabric_controller.verify }}'
+    return_content: true
+    timeout: 30
+    ca_path: '{{ catalyst_center_ca_path | default(omit) }}'
+  changed_when: false
 - name: Record sanitized replacement claim checkpoint
   ansible.builtin.copy:
-    content: >-
-      {{ {'batch': refresh_batch.name, 'mapping': refresh_mapping.name,
-           'replacement_serial_number': refresh_mapping.new.serial_number,
-           'logical_hostname': refresh_mapping.logical_identity.hostname,
-           'logical_management_ip': refresh_mapping.logical_identity.management_ip,
-           'claim_invoked': true} | to_nice_json }}
-    dest: "{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/replacement_claim.json"
-    mode: "0600"
+    content: "{{ {'batch': refresh_batch.name, 'mapping': refresh_mapping.name,\n     'replacement_serial_number':\
+      \ refresh_mapping.new.serial_number,\n     'logical_hostname': refresh_mapping.logical_identity.hostname,\n\
+      \     'logical_management_ip': refresh_mapping.logical_identity.management_ip,\n     'claim_invoked': true,\
+      \ 'pnp_provisioned': true,\n     'inventory_managed_reachable': true} | to_nice_json }}"
+    dest: '{{ switch_refresh_non_fabric_work_dir }}/{{ refresh_batch.name }}/{{ refresh_mapping.name }}/replacement_claim.json'
+    mode: '0600'

@@ -4,6 +4,9 @@ identity_handoff_approved: bool(required=False)
 restore_approved: bool(required=False)
 switch_refresh_non_fabric_work_dir: str(min=1)
 switch_refresh_non_fabric_config_verify: bool(required=False)
+switch_refresh_non_fabric_readiness_retries: int(min=1, required=False)
+switch_refresh_non_fabric_readiness_interval: int(min=1, required=False)
+catalyst_center_ca_path: str(min=1, required=False)
 switch_refresh_non_fabric_batches: list(include('batch'), min=1)
 ---
 batch:

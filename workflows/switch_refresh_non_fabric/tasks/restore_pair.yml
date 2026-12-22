@@ -16,6 +16,23 @@
     fail_msg: >-
       Claim the replacement and create a non-empty reviewed_refresh.yml for
       {{ refresh_batch.name }}/{{ refresh_mapping.name }} before restore.
+- name: Load replacement claim checkpoint
+  ansible.builtin.set_fact:
+    replacement_claim_record: "{{ lookup('ansible.builtin.file', replacement_claim_checkpoint.stat.path) | from_json }}"
+  no_log: true
+- name: Require a completed replacement checkpoint for this mapping
+  ansible.builtin.assert:
+    that:
+      - replacement_claim_record.batch == refresh_batch.name
+      - replacement_claim_record.mapping == refresh_mapping.name
+      - replacement_claim_record.replacement_serial_number == refresh_mapping.new.serial_number
+      - replacement_claim_record.logical_hostname == refresh_mapping.logical_identity.hostname
+      - replacement_claim_record.logical_management_ip == refresh_mapping.logical_identity.management_ip
+      - replacement_claim_record.pnp_provisioned | bool
+      - replacement_claim_record.inventory_managed_reachable | bool
+    fail_msg: >-
+      Replacement checkpoint is incomplete or belongs to a different mapping.
+      Complete the claim and readiness checks for the current replacement first.
 - name: Load reviewed deployment input
   ansible.builtin.set_fact:
     reviewed_refresh: >-
